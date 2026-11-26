@@ -104,7 +104,8 @@ function projectLine(f) {
   add(authPart(f), 'auth');
   add(customLinePart(f, 'last'));
   if (parts.length === 0) return null;
-  return orderParts(parts, f.config?.projectLineOrder ?? DEFAULT_PROJECT_LINE_ORDER).join(' │ ');
+  const sep = label(' │ ', f.config?.colors);
+  return orderParts(parts, f.config?.projectLineOrder ?? DEFAULT_PROJECT_LINE_ORDER).join(sep);
 }
 
 function elementLine(f, element) {
@@ -238,8 +239,9 @@ function compactLines(f) {
     .map((el) => activityLine(f, el))
     .filter(Boolean);
 
-  const lines = [header];
+  const lines = [];
   if (band) lines.push(band);
+  lines.push(header);
   if (f.config?.showSeparators && activity.length > 0) {
     const widest = Math.max(...lines.map((l) => visibleWidth(l)), 20);
     lines.push(separatorLine(f.width ? Math.min(widest, f.width) : widest));

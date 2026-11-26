@@ -6,6 +6,7 @@ import { getGitStatus } from './git.mjs';
 import { setLanguage, t } from './i18n.mjs';
 import { render } from './render/index.mjs';
 import { getEffectiveCwd, readStdin } from './stdin.mjs';
+import { getOutputSpeed } from './speed.mjs';
 import { emptyTranscript, parseTranscript } from './transcript.mjs';
 
 const NO_COUNTS = { instructionDocsCount: 0, rulesCount: 0, mcpCount: 0, hooksCount: 0 };
@@ -62,11 +63,15 @@ export async function main() {
     ]);
 
     const counts = config.display.showConfigCounts ? countConfigs(cwd) : NO_COUNTS;
+    const outputSpeed = (config.display.showContextBand && config.display.contextBandShowSpeed !== false) || config.display.showSpeed
+      ? getOutputSpeed(stdin)
+      : null;
 
     render({
       stdin,
       transcript,
       ...counts,
+      outputSpeed,
       gitStatus,
       config,
     });

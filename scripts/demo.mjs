@@ -69,8 +69,8 @@ const sampleStdin = {
     project_dir: 'e:\\GitHub\\agy-statusline',
   },
   context_window: {
-    total_input_tokens: 150000,
-    total_output_tokens: 12400,
+    total_input_tokens: 42000,
+    total_output_tokens: 1850,
     context_window_size: 1048576,
     used_percentage: 14.3,
     remaining_percentage: 85.7,
@@ -82,16 +82,16 @@ const sampleStdin = {
     },
   },
   quota: {
-    'gemini-5h': { remaining_fraction: 0.88, reset_in_seconds: 12000 },
-    'gemini-weekly': { remaining_fraction: 0.94, reset_in_seconds: 560580 },
+    'gemini-5h': { remaining_fraction: 0.88, reset_in_seconds: 17400 },
+    'gemini-weekly': { remaining_fraction: 0.88, reset_in_seconds: 244800 },
   },
   cost: {
-    total_usd: 0.42,
+    total_usd: 0.18,
     estimated: false,
   },
   cycle_mode: 'default',
   sandbox: { enabled: false },
-  terminal_width: 112,
+  terminal_width: 120,
 };
 
 const lines = renderLines({
@@ -101,6 +101,7 @@ const lines = renderLines({
   rulesCount: 0,
   mcpCount: 1,
   hooksCount: 0,
+  outputSpeed: 36,
   gitStatus: { branch: 'main', isDirty: false, ahead: 0, behind: 0 },
   config,
 }, sampleStdin.terminal_width, now);

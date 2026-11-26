@@ -135,47 +135,75 @@ test('expanded renderer outputs claude-hud + contextBand lines and respects term
       conversation_title: 'My Session',
       model: { display_name: 'Gemini 4 Neon (High)', effort: 'high' },
       context_window: {
+        total_input_tokens: 42000,
+        total_output_tokens: 1850,
         context_window_size: 1048576,
         used_percentage: 14,
         current_usage: { input_tokens: 42000, cache_read_input_tokens: 108000 },
       },
-      quota: { 'gemini-weekly': { remaining_fraction: 0.94, reset_in_seconds: 560580 } },
-      cost: { total_usd: 0.42 },
+      quota: {
+        'gemini-5h': { remaining_fraction: 1.0, reset_in_seconds: 17400 },
+        'gemini-weekly': { remaining_fraction: 0.88, reset_in_seconds: 244800 },
+      },
+      cost: { total_usd: 0.18 },
     },
     transcript,
     instructionDocsCount: 0,
     rulesCount: 0,
     mcpCount: 0,
     hooksCount: 0,
+    outputSpeed: 36,
     gitStatus: { branch: 'main', isDirty: true, ahead: 0, behind: 0 },
     config,
-  }, 110, now);
+  }, 130, now);
+
+  // Row 0: truecolor context-band pill bar
+  assert.ok(lines[0].includes('\x1b[48;2;24;59;47m'), '5h pill uses dark teal bg #183B2F');
+  assert.ok(lines[0].includes('\x1b[48;2;43;37;80m'), '7d pill uses dark indigo bg #2B2550');
+  assert.ok(lines[0].includes('\x1b[48;2;44;47;53m'), 'ctx pill uses dark slate bg #2C2F35');
 
   const plain = lines.map(stripAnsi);
-  assert.match(plain[0], /^\[Gemini 4 Neon ◑ high\] │ agy-statusline git:\(main\) │ My Session │ ⏱️  12m$/);
-  assert.match(plain[1], /^ctx .* 14% \(150k\/1\.0M\) │ 7d 6% \(6d 11h\) │ cache 72% │ \$0\.42$/);
+  assert.equal(
+    plain[0],
+    ' ◔ 5h 0% │ 4h50m   ▦ 7d 12% │ 2d20h   in 42k   out 1.85k   ϟ 36 t/s   cache 108k │ 72% hit   $ $0.18   ▤ ctx 14% │ 150k/1M ',
+  );
+  assert.match(plain[1], /^\[Gemini 4 Neon ◑ high\] │ agy-statusline git:\(main\) │ My Session │ ⏱️  12m$/);
   assert.match(plain[2], /^✓ read_file ×1$/);
   assert.match(plain[3], /^✓ Skills \(1\): tdd$/);
   assert.match(plain[4], /^▸ Verify \(1\/2\)$/);
 
-  // Narrow width wrapping check
-  const wrapped = renderLines({
+  // Narrow width keeps pill band on 1 line by dropping low-priority details/pills instead of splitting pills
+  const narrow = renderLines({
     stdin: {
       cwd: 'e:\\GitHub\\agy-statusline',
       conversation_title: 'A Very Long Conversation Title For Wrapping Test',
       model: { display_name: 'Gemini 4 Neon (High)', effort: 'high' },
+      context_window: {
+        total_input_tokens: 42000,
+        total_output_tokens: 1850,
+        context_window_size: 1048576,
+        used_percentage: 14,
+        current_usage: { input_tokens: 42000, cache_read_input_tokens: 108000 },
+      },
+      quota: {
+        'gemini-5h': { remaining_fraction: 1.0, reset_in_seconds: 17400 },
+        'gemini-weekly': { remaining_fraction: 0.88, reset_in_seconds: 244800 },
+      },
+      cost: { total_usd: 0.18 },
     },
     transcript,
     instructionDocsCount: 0,
     rulesCount: 0,
     mcpCount: 0,
     hooksCount: 0,
+    outputSpeed: 36,
     gitStatus: { branch: 'main', isDirty: false, ahead: 0, behind: 0 },
     config,
-  }, 48, now);
-  for (const line of wrapped) {
-    assert.ok(visibleWidth(line) <= 48, `Expected line width <= 48, got ${visibleWidth(line)}: ${stripAnsi(line)}`);
+  }, 56, now);
+  for (const line of narrow) {
+    assert.ok(visibleWidth(line) <= 56, `Expected line width <= 56, got ${visibleWidth(line)}: ${stripAnsi(line)}`);
   }
+  assert.ok(stripAnsi(narrow[0]).includes('▤ ctx 14%'), 'highest-priority ctx pill is retained on narrow terminals');
 });
 
 test('setup.mjs inspect, install, config preservation, and uninstall work cleanly', () => {

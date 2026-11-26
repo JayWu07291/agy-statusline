@@ -22,9 +22,12 @@ const CUSTOM_LINE_POSITIONS = ['first', 'last'];
 const ADDED_DIRS_LAYOUTS = ['inline', 'line'];
 const COLOR_NAMES = ['dim', 'red', 'green', 'yellow', 'magenta', 'cyan', 'brightBlue', 'brightMagenta'];
 
+const CONTEXT_BAND_STYLES = ['pills', 'bar'];
+const CONTEXT_BAND_THEMES = ['dark', 'light'];
+
 export const ELEMENTS = [
-  'project',
   'contextBand',
+  'project',
   'addedDirs',
   'context',
   'usage',
@@ -54,8 +57,8 @@ export const FIRST_LINE_SEGMENTS = [
 ];
 
 export const DEFAULT_ELEMENT_ORDER = [
-  'project',
   'contextBand',
+  'project',
   'addedDirs',
   'memory',
   'environment',
@@ -101,11 +104,14 @@ export const DEFAULT_CONFIG = {
     showProject: true,
     showAddedDirs: true,
     addedDirsLayout: 'inline',
-    // Compact context-band telemetry row (ctx + quota + cache + cost + mode)
+    // Colored context-band pill row (matches Claude Code context-band mod)
     showContextBand: true,
+    contextBandStyle: 'pills',
+    contextBandTheme: 'dark',
     contextBandShowBar: true,
     contextBandShowTokens: true,
     contextBandShowQuota: true,
+    contextBandShowSpeed: true,
     contextBandShowCache: true,
     contextBandShowCost: true,
     contextBandShowMode: true,
@@ -308,6 +314,8 @@ export function mergeConfig(raw = {}) {
   }
 
   display.addedDirsLayout = oneOf(ADDED_DIRS_LAYOUTS, d.addedDirsLayout, def.display.addedDirsLayout);
+  display.contextBandStyle = oneOf(CONTEXT_BAND_STYLES, d.contextBandStyle, def.display.contextBandStyle);
+  display.contextBandTheme = oneOf(CONTEXT_BAND_THEMES, d.contextBandTheme, def.display.contextBandTheme);
   display.contextValue = oneOf(CONTEXT_VALUE_MODES, d.contextValue, def.display.contextValue);
   display.usageValue = oneOf(USAGE_VALUE_MODES, d.usageValue, def.display.usageValue);
   display.effortFormat = oneOf(EFFORT_FORMATS, d.effortFormat, def.display.effortFormat);

@@ -7,18 +7,22 @@ Zero runtime dependencies — pure Node.js (>= 18) ESM.
 ## Preview
 
 ```text
+ ◔ 5h 12% │ 4h50m   ▦ 7d 12% │ 2d20h   in 42k   out 1.85k   ϟ 36 t/s   cache 108k │ 72% hit   $ $0.18   ▤ ctx 14% │ 150k/1M 
 [Gemini 4 Neon ◑ high] │ agy-statusline git:(main) │ Build AGY statusline plugin │ ⏱️  12m
-ctx ██░░░░░░░░ 14% (150k/1.0M) │ 5h 12% (3h 20m) · 7d 6% (6d 11h) │ cache 72% │ $0.42
 ◐ edit_file: .../context-band.mjs | ✓ read_file ×2 | ✓ call_mcp_tool ×1
 ✓ Skills (1): plugin
 ✓ MCPs (1): cloudflare_cloudflare
-◐ research [flash]: Inspect CLI docs (10m 55s)
+◐ research [flash]: Inspect CLI docs (11m 55s)
 ▸ Run verification tests (2/4)
 ```
 
 ## Features
 
-- **Exact `claude-hud` Visual Grammar**:
+- **Pixel-Faithful `context-band` Colored Pill Strip (Row 1)**:
+  - Truecolor dark/light background pills matching `EricJamie/claude-code-mods` (`context-band`): `◔ 5h`, `▦ 7d`, `in`, `out`, `ϟ t/s`, `cache │ hit`, `$ cost`, `▤ ctx │ tokens/window`
+  - Priority-based single-line fitting so narrow terminals drop lower-priority details cleanly without splitting a pill
+  - Also supports `contextBandStyle: "bar"` and `contextBandTheme: "dark" | "light"`
+- **Exact `claude-hud` Visual Grammar (Row 2+)**:
   - Cyan model badge with effort symbols (`○ low`, `◔ medium`, `◑ high`, `◕ xhigh`, `● max`) and automatic deduplication of trailing `(High)` suffixes
   - Yellow clickable project directory (OSC 8 `file://` hyperlink) + magenta/cyan `git:(branch)` indicator
   - Dim conversation title (`conversation_title`) and elapsed session duration (`⏱️  12m`) computed from Antigravity's `transcript.jsonl`

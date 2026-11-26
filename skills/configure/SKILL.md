@@ -21,7 +21,9 @@ Use `ask_question` to let the user adjust options:
    - `Expanded + separator` (`lineLayout: "expanded"`, `showSeparators: true`)
    - `Compact` (`lineLayout: "compact"`, `showSeparators: false`)
 2. **Telemetry (Context Band vs Classic Bars)**:
-   - `Context Band (Recommended)` (`display.showContextBand: true`, `display.showContextBar: false`, `display.showUsage: false`)
+   - `Context Band Pills - Dark (Recommended)` (`display.showContextBand: true`, `display.contextBandStyle: "pills"`, `display.contextBandTheme: "dark"`, `display.showContextBar: false`, `display.showUsage: false`)
+   - `Context Band Pills - Light` (`display.showContextBand: true`, `display.contextBandStyle: "pills"`, `display.contextBandTheme: "light"`, `display.showContextBar: false`, `display.showUsage: false`)
+   - `Context Band Bar` (`display.showContextBand: true`, `display.contextBandStyle: "bar"`, `display.showContextBar: false`, `display.showUsage: false`)
    - `Classic claude-hud Bars` (`display.showContextBand: false`, `display.showContextBar: true`, `display.showUsage: true`, `display.usageBarEnabled: true`)
    - `Hidden (minimal)` (`display.showContextBand: false`, `display.showContextBar: false`, `display.showUsage: false`)
 3. **Activity lines** (multi-select):

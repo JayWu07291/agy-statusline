@@ -73,9 +73,11 @@ function defaultUserConfig() {
     },
     display: {
       showContextBand: DEFAULT_CONFIG.display.showContextBand,
-      contextBandShowBar: DEFAULT_CONFIG.display.contextBandShowBar,
+      contextBandStyle: DEFAULT_CONFIG.display.contextBandStyle,
+      contextBandTheme: DEFAULT_CONFIG.display.contextBandTheme,
       contextBandShowTokens: DEFAULT_CONFIG.display.contextBandShowTokens,
       contextBandShowQuota: DEFAULT_CONFIG.display.contextBandShowQuota,
+      contextBandShowSpeed: DEFAULT_CONFIG.display.contextBandShowSpeed,
       contextBandShowCache: DEFAULT_CONFIG.display.contextBandShowCache,
       contextBandShowCost: DEFAULT_CONFIG.display.contextBandShowCost,
       contextBandShowMode: DEFAULT_CONFIG.display.contextBandShowMode,
