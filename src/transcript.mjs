@@ -7,7 +7,7 @@ const AGENTS_KEPT = 10;
 const NAME_MAX_LEN = 64;
 const MCP_TOOL_RE = /^mcp__(.+?)__(.+)$/;
 const SKILL_PATH_RE = /[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md$/i;
-const META_ONLY_TOOLS = new Set(['update_focus', 'update_steps', 'invoke_subagent', 'Task', 'Agent', 'TodoWrite', 'TaskCreate', 'TaskUpdate']);
+const META_ONLY_TOOLS = new Set(['update_focus', 'update_steps', 'invoke_subagent', 'swarm', 'Task', 'Agent', 'TodoWrite', 'TaskCreate', 'TaskUpdate']);
 
 export function emptyTranscript() {
   return {
@@ -17,6 +17,7 @@ export function emptyTranscript() {
     mcpErrors: [],
     agents: [],
     todos: [],
+    mainFocus: undefined,
     compactionCount: 0,
     sessionTokens: {
       inputTokens: 0,
@@ -141,6 +142,7 @@ class TranscriptParser {
     this.mcpServers = new Set();
     this.mcpErrors = new Set();
     this.todos = [];
+    this.mainFocus = undefined;
     this.sessionStart = undefined;
     this.lastAssistantResponseAt = undefined;
     this.lastAssistantModel = undefined;
@@ -225,6 +227,14 @@ class TranscriptParser {
           const toolName = call.name;
           const args = unwrapArgsObject(call.args);
 
+          // Main agent live focus via update_focus
+          if (toolName === 'update_focus') {
+            const focus = cleanText(args.focus);
+            if (focus) this.mainFocus = focus;
+            this.pendingAgyQueue.push({ kind: 'meta', toolName });
+            continue;
+          }
+
           // Todos via update_steps
           if (toolName === 'update_steps' && Array.isArray(args.steps)) {
             const parsedTodos = [];
@@ -242,11 +252,33 @@ class TranscriptParser {
           // Subagents via invoke_subagent
           if (toolName === 'invoke_subagent') {
             const id = this.nextId('agent');
+            const explicitModel = cleanName(args.Model === 'inherit' ? undefined : args.Model);
             const agent = {
               id,
+              conversationId: undefined,
               type: cleanName(args.TypeName) ?? 'subagent',
-              model: cleanName(args.Model === 'inherit' ? undefined : args.Model),
+              model: explicitModel ?? this.lastAssistantModel,
               description: cleanText(args.Role ?? args.Prompt),
+              liveActivity: undefined,
+              status: 'running',
+              startTime: at ?? new Date(),
+              endTime: undefined,
+            };
+            this.agents.set(id, agent);
+            this.pendingAgyQueue.push({ kind: 'agent', entry: agent, toolName });
+            continue;
+          }
+
+          // Swarm workers via swarm(action: "add")
+          if (toolName === 'swarm' && args.action === 'add') {
+            const id = this.nextId('agent');
+            const agent = {
+              id,
+              conversationId: undefined,
+              type: cleanName(args.name) ?? 'worker',
+              model: cleanName(args.model) ?? this.lastAssistantModel,
+              description: cleanText(args.brief),
+              liveActivity: undefined,
               status: 'running',
               startTime: at ?? new Date(),
               endTime: undefined,
@@ -330,6 +362,7 @@ class TranscriptParser {
         const contentStr = typeof entry.content === 'string' ? entry.content : '';
         const convMatch = /conversationId["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{6,})/i.exec(contentStr);
         if (convMatch) {
+          item.entry.conversationId = convMatch[1];
           this.agentIdByConvId.set(convMatch[1], item.entry.id);
         }
         if (isError) {
@@ -441,6 +474,7 @@ class TranscriptParser {
       mcpServers: [...this.mcpServers],
       mcpErrors: [...this.mcpErrors],
       todos: this.todos,
+      mainFocus: this.mainFocus,
       sessionStart: this.sessionStart,
       lastAssistantResponseAt: this.lastAssistantResponseAt,
       lastAssistantModel: this.lastAssistantModel,

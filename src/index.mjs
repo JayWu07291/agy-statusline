@@ -7,6 +7,7 @@ import { setLanguage, t } from './i18n.mjs';
 import { render } from './render/index.mjs';
 import { getEffectiveCwd, readStdin } from './stdin.mjs';
 import { getOutputSpeed } from './speed.mjs';
+import { enrichSubagents } from './subagent-activity.mjs';
 import { emptyTranscript, parseTranscript } from './transcript.mjs';
 
 const NO_COUNTS = { instructionDocsCount: 0, rulesCount: 0, mcpCount: 0, hooksCount: 0 };
@@ -61,6 +62,10 @@ export async function main() {
         })
         : null,
     ]);
+
+    if ((config.display.showAgents || config.display.showSubagentFeed || config.display.showModeLine) && stdin.transcript_path) {
+      enrichSubagents(transcript.agents, stdin.transcript_path);
+    }
 
     const counts = config.display.showConfigCounts ? countConfigs(cwd) : NO_COUNTS;
     const outputSpeed = (config.display.showContextBand && config.display.contextBandShowSpeed !== false) || config.display.showSpeed

@@ -15,6 +15,7 @@ import {
   resolveEffortLevel,
 } from '../src/stdin.mjs';
 import { parseTranscriptText, unwrapArg } from '../src/transcript.mjs';
+import { enrichSubagents, resolveSubagentTranscriptPath } from '../src/subagent-activity.mjs';
 import { runSetup } from '../scripts/setup.mjs';
 
 test('unwrapArg decodes Antigravity compact JSON-encoded arg strings safely', () => {
@@ -246,5 +247,95 @@ test('setup.mjs inspect, install, config preservation, and uninstall work cleanl
     assert.equal(settingsRemoved.statusLine, undefined);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('subagent transcript tailing enriches live focus/tool activity, modeLine, and subagentFeed', () => {
+  const brainDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-brain-test-'));
+  try {
+    const parentTranscript = path.join(brainDir, 'parent-111111', '.system_generated', 'logs', 'transcript.jsonl');
+    const sub1Transcript = path.join(brainDir, 'sub-aaaaaa11', '.system_generated', 'logs', 'transcript.jsonl');
+    const sub2Transcript = path.join(brainDir, 'sub-bbbbbb22', '.system_generated', 'logs', 'transcript.jsonl');
+    fs.mkdirSync(path.dirname(parentTranscript), { recursive: true });
+    fs.mkdirSync(path.dirname(sub1Transcript), { recursive: true });
+    fs.mkdirSync(path.dirname(sub2Transcript), { recursive: true });
+
+    assert.equal(resolveSubagentTranscriptPath(parentTranscript, 'sub-aaaaaa11'), sub1Transcript);
+    assert.equal(resolveSubagentTranscriptPath(parentTranscript, '../escape'), null);
+
+    // Subagent 1 reports live focus via update_focus
+    fs.writeFileSync(sub1Transcript, [
+      JSON.stringify({
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-11-26T10:01:00Z',
+        model: 'gemini-4-neon-high',
+        tool_calls: [
+          { name: 'update_focus', args: { focus: '"正在讀取舊版 web icon 對應檔"' } },
+          { name: 'read_file', args: { Path: '"e:\\\\repo\\\\icons.json"' } },
+        ],
+      }),
+    ].join('\n'), 'utf8');
+
+    // Subagent 2 has no update_focus, so it falls back to latest tool call description
+    fs.writeFileSync(sub2Transcript, [
+      JSON.stringify({
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-11-26T10:01:10Z',
+        tool_calls: [
+          { name: 'grep_search', args: { Query: '"dev.vars"' } },
+        ],
+      }),
+    ].join('\n'), 'utf8');
+
+    const parentJsonl = [
+      JSON.stringify({ step_index: 0, type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-26T10:00:00Z', content: 'review' }),
+      JSON.stringify({
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        status: 'DONE',
+        created_at: '2026-11-26T10:00:10Z',
+        model: 'gemini-4-neon-high',
+        tool_calls: [
+          { name: 'invoke_subagent', args: { TypeName: '"research"', Role: '"Standards review"', Model: '"inherit"' } },
+          { name: 'invoke_subagent', args: { TypeName: '"general-purpose"', Role: '"Spec review"', Model: '"flash"' } },
+        ],
+      }),
+      JSON.stringify({ step_index: 2, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T10:00:11Z', content: '{"conversationId":"sub-aaaaaa11"}' }),
+      JSON.stringify({ step_index: 3, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T10:00:12Z', content: '{"conversationId":"sub-bbbbbb22"}' }),
+    ].join('\n');
+
+    const transcript = parseTranscriptText(parentJsonl);
+    enrichSubagents(transcript.agents, parentTranscript);
+
+    assert.equal(transcript.agents[0].liveActivity, '正在讀取舊版 web icon 對應檔');
+    assert.equal(transcript.agents[1].liveActivity, 'Searching dev.vars');
+
+    const now = Date.parse('2026-11-26T10:02:00Z');
+    const lines = renderLines({
+      stdin: {
+        cwd: 'e:\\GitHub\\agy-statusline',
+        model: { display_name: 'Gemini 4 Neon (High)', effort: 'high' },
+        cycle_mode: 'auto',
+      },
+      transcript,
+      instructionDocsCount: 0,
+      rulesCount: 0,
+      mcpCount: 0,
+      hooksCount: 0,
+      gitStatus: { branch: 'main', isDirty: false, ahead: 0, behind: 0 },
+      config: mergeConfig(DEFAULT_CONFIG),
+    }, 120, now).map(stripAnsi);
+
+    assert.ok(lines.some((l) => l === '◐ research [gemini-4-neon]: Standards review (1m 50s)'), `Expected inherited model agent line, got:\n${lines.join('\n')}`);
+    assert.ok(lines.some((l) => l === '▶▶ auto mode on · 2 background agents'), `Expected modeLine, got:\n${lines.join('\n')}`);
+    assert.ok(lines.some((l) => l === '● main'), `Expected ● main line, got:\n${lines.join('\n')}`);
+    assert.ok(lines.some((l) => l.includes('○ research') && l.includes('正在讀取舊版 web icon 對應檔')));
+    assert.ok(lines.some((l) => l.includes('○ general-purpose') && l.includes('Searching dev.vars')));
+  } finally {
+    fs.rmSync(brainDir, { recursive: true, force: true });
   }
 });

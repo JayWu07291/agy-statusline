@@ -32,6 +32,8 @@ Use `ask_question` to let the user adjust options:
    - `MCPs` (`display.showMcp`)
    - `Agents` (`display.showAgents`)
    - `Todos` (`display.showTodos`)
+   - `Mode line` (`display.showModeLine`)
+   - `Subagent live feed` (`display.showSubagentFeed`)
 4. **Git display**:
    - `Branch only` (`gitStatus.enabled: true`, `showDirty: false`, `showAheadBehind: false`, `showFileStats: false`)
    - `Branch + dirty` (`gitStatus.enabled: true`, `showDirty: true`, `showAheadBehind: false`, `showFileStats: false`)

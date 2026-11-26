@@ -89,6 +89,8 @@ function defaultUserConfig() {
       showMcp: DEFAULT_CONFIG.display.showMcp,
       showAgents: DEFAULT_CONFIG.display.showAgents,
       showTodos: DEFAULT_CONFIG.display.showTodos,
+      showModeLine: DEFAULT_CONFIG.display.showModeLine,
+      showSubagentFeed: DEFAULT_CONFIG.display.showSubagentFeed,
       showCost: DEFAULT_CONFIG.display.showCost,
       showDuration: DEFAULT_CONFIG.display.showDuration,
       showSessionName: DEFAULT_CONFIG.display.showSessionName,

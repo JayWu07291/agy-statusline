@@ -319,8 +319,8 @@ function buildPills(f) {
     });
   }
 
-  // 7. Non-default cycle mode / sandbox pill (only when active)
-  if (display?.contextBandShowMode !== false) {
+  // 7. Non-default cycle mode pill (only when modeLine footer is turned off)
+  if (display?.contextBandShowMode !== false && display?.showModeLine !== true) {
     const cycleMode = stdinText(f.stdin.cycle_mode, 24)?.toLowerCase();
     if (cycleMode && cycleMode !== 'default' && cycleMode !== 'auto' && cycleMode !== 'normal') {
       pills.push({

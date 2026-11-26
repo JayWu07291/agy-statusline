@@ -23,7 +23,7 @@ import {
   versionPart,
 } from './parts.mjs';
 
-const ACTIVITY = new Set(['tools', 'skills', 'mcp', 'agents', 'todos']);
+const ACTIVITY = new Set(['tools', 'skills', 'mcp', 'agents', 'todos', 'modeLine', 'subagentFeed']);
 
 function createFrame(ctx, columns, now) {
   const maxWidth = ctx.config?.maxWidth ?? null;
@@ -235,7 +235,7 @@ function compactLines(f) {
 
   const header = orderParts(parts, f.config?.projectLineOrder ?? DEFAULT_PROJECT_LINE_ORDER).join(' | ') + tokenBreakdown(f);
   const band = display?.showContextBand ? contextBandLine(f) : null;
-  const activity = ['tools', 'skills', 'mcp', 'agents', 'todos']
+  const activity = ['tools', 'skills', 'mcp', 'agents', 'todos', 'modeLine', 'subagentFeed']
     .map((el) => activityLine(f, el))
     .filter(Boolean);
 

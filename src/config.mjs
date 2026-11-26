@@ -41,6 +41,8 @@ export const ELEMENTS = [
   'mcp',
   'agents',
   'todos',
+  'modeLine',
+  'subagentFeed',
   'sessionTime',
   'sessionTokens',
 ];
@@ -68,6 +70,8 @@ export const DEFAULT_ELEMENT_ORDER = [
   'mcp',
   'agents',
   'todos',
+  'modeLine',
+  'subagentFeed',
   'sessionTime',
 ];
 
@@ -138,6 +142,8 @@ export const DEFAULT_CONFIG = {
     skillsMaxVisible: 4,
     showAgents: true,
     showTodos: true,
+    showModeLine: true,
+    showSubagentFeed: true,
     showSessionName: true,
     showAuth: false,
     showAuthUser: false,

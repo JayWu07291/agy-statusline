@@ -12,8 +12,13 @@ Zero runtime dependencies — pure Node.js (>= 18) ESM.
 ◐ edit_file: .../context-band.mjs | ✓ read_file ×2 | ✓ call_mcp_tool ×1
 ✓ Skills (1): plugin
 ✓ MCPs (1): cloudflare_cloudflare
-◐ research [flash]: Inspect CLI docs (11m 55s)
+◐ research [gemini-4-neon]: Standards review of #335 branch (11m 55s)
+◐ research [flash]: Spec review of #335 branch (11m 55s)
 ▸ Run verification tests (2/4)
+▶▶ auto mode on · 2 background agents
+● main
+○ research  正在讀取舊版 web icon 對應檔
+○ research  正在搜尋 dev.vars 等殘留引用
 ```
 
 ## Features

@@ -34,16 +34,18 @@ const sampleTranscript = [
           ]),
         },
       },
-      { name: 'invoke_subagent', args: { TypeName: '"research"', Role: '"Inspect CLI docs"', Model: '"flash"' } },
+      { name: 'invoke_subagent', args: { TypeName: '"research"', Role: '"Standards review of #335 branch"', Model: '"inherit"' } },
+      { name: 'invoke_subagent', args: { TypeName: '"research"', Role: '"Spec review of #335 branch"', Model: '"flash"' } },
     ],
   }),
   JSON.stringify({ step_index: 2, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:18:07Z', content: 'OK' }),
   JSON.stringify({ step_index: 3, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:18:08Z', content: 'OK' }),
   JSON.stringify({ step_index: 4, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:18:09Z', content: 'OK' }),
   JSON.stringify({ step_index: 5, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:18:10Z', content: 'OK' }),
-  JSON.stringify({ step_index: 6, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:29:45Z', content: '{"conversationId":"sub-12345678"}' }),
+  JSON.stringify({ step_index: 6, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:28:18Z', content: '{"conversationId":"sub-12345678"}' }),
+  JSON.stringify({ step_index: 7, type: 'GENERIC', status: 'DONE', created_at: '2026-11-26T13:28:28Z', content: '{"conversationId":"sub-87654321"}' }),
   JSON.stringify({
-    step_index: 7,
+    step_index: 8,
     type: 'PLANNER_RESPONSE',
     status: 'DONE',
     created_at: '2026-11-26T13:29:50Z',
@@ -54,11 +56,15 @@ const sampleTranscript = [
   }),
 ].join('\n');
 
+const transcript = parseTranscriptText(sampleTranscript);
+if (transcript.agents[0]) transcript.agents[0].liveActivity = '正在讀取舊版 web icon 對應檔';
+if (transcript.agents[1]) transcript.agents[1].liveActivity = '正在搜尋 dev.vars 等殘留引用';
+
 const sampleStdin = {
   cwd: 'e:\\GitHub\\agy-statusline',
   session_id: '493488a6-3c90-4c7e-8898-38553d922309',
   conversation_title: 'Build AGY statusline plugin',
-  version: '1.4.5',
+  version: '1.5.17',
   model: {
     id: 'gemini-4-neon-high',
     display_name: 'Gemini 4 Neon (High)',
@@ -89,14 +95,14 @@ const sampleStdin = {
     total_usd: 0.18,
     estimated: false,
   },
-  cycle_mode: 'default',
+  cycle_mode: 'auto',
   sandbox: { enabled: false },
-  terminal_width: 120,
+  terminal_width: 132,
 };
 
 const lines = renderLines({
   stdin: sampleStdin,
-  transcript: parseTranscriptText(sampleTranscript),
+  transcript,
   instructionDocsCount: 1,
   rulesCount: 0,
   mcpCount: 1,

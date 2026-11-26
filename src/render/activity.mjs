@@ -1,11 +1,16 @@
 import { t } from '../i18n.mjs';
+import { stdinText } from '../stdin.mjs';
 import { sanitizeDisplayText, truncateString } from '../utils.mjs';
-import { cyan, green, label, magenta, yellow } from './colors.mjs';
+import { textWidth } from './ansi.mjs';
+import { cyan, dim, green, label, magenta, RESET, yellow } from './colors.mjs';
 
 const ACTIVITY_NAME_MAX = 64;
 const MAX_AGENTS = 3;
+const MAX_SUBAGENT_FEED = 4;
 const MAX_RECENT_COMPLETED = 2;
 const COMPLETED_RETENTION_MS = 60_000;
+const BOLD = '\x1b[1m';
+const AMBER = '\x1b[38;2;233;185;73m';
 
 function shortenToolName(rawName, maxLength) {
   const name = sanitizeDisplayText(rawName);
@@ -80,6 +85,8 @@ function shortModel(model) {
   const id = cleaned.replace(/\[[^\]]*\]$/, '');
   const claude = id.match(/^claude-(opus|sonnet|haiku)-(\d+)(?:-(\d+))?(?:-\d{8})?$/i);
   if (claude) return `${claude[1].toLowerCase()}-${claude[2]}${claude[3] ? `.${claude[3]}` : ''}`;
+  const gemini = id.match(/^(gemini-[\w.-]+?)-(?:low|medium|high|xhigh|max)$/i);
+  if (gemini) return gemini[1].toLowerCase();
   return cleaned;
 }
 
@@ -134,6 +141,75 @@ function todosLine(f) {
   return completed === todos.length ? `${green('✓')} ${t('status.allTodosComplete')} ${progress}` : null;
 }
 
+/** `▶▶ auto mode on · 2 background agents · sandbox` */
+function modeLine(f) {
+  const display = f.config?.display;
+  if (display?.showModeLine !== true) return null;
+  const colors = f.config?.colors;
+
+  const rawMode = stdinText(f.stdin.cycle_mode, 24)?.toLowerCase();
+  const runningAgents = (f.transcript?.agents ?? []).filter((a) => a.status === 'running').length;
+  const taskCount = typeof f.stdin.task_count === 'number' && f.stdin.task_count > 0 ? f.stdin.task_count : 0;
+  const sandboxOn = f.stdin.sandbox?.enabled === true;
+
+  if (!rawMode && runningAgents === 0 && taskCount === 0 && !sandboxOn) return null;
+
+  let modeText = '';
+  if (rawMode === 'auto') modeText = 'auto mode on';
+  else if (rawMode === 'plan') modeText = 'plan mode';
+  else if (rawMode === 'default') modeText = 'default mode';
+  else if (rawMode) modeText = `${rawMode} mode`;
+  else if (sandboxOn) modeText = 'sandbox';
+  else modeText = 'running';
+
+  const meta = [];
+  if (runningAgents > 0) {
+    meta.push(`${runningAgents} background ${runningAgents === 1 ? 'agent' : 'agents'}`);
+  }
+  if (taskCount > 0) {
+    meta.push(`${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`);
+  }
+  if (sandboxOn && modeText !== 'sandbox') {
+    meta.push('sandbox');
+  }
+
+  const head = `${AMBER}▶▶ ${modeText}${RESET}`;
+  return meta.length > 0 ? `${head}${label(` · ${meta.join(' · ')}`, colors)}` : head;
+}
+
+/**
+ * Live subagent activity tree (only shown while background subagents are running):
+ * `● main`
+ * `○ research         Inspecting auth token refresh flow`
+ */
+function subagentFeedLine(f) {
+  const display = f.config?.display;
+  if (display?.showSubagentFeed !== true) return null;
+  const colors = f.config?.colors;
+
+  const running = (f.transcript?.agents ?? [])
+    .filter((a) => a.status === 'running')
+    .slice(-MAX_SUBAGENT_FEED);
+  if (running.length === 0) return null;
+
+  const rows = running.map((agent) => {
+    const name = truncateString(sanitizeDisplayText(agent.type || 'subagent').trim() || 'subagent', 24);
+    const activity = truncateString(
+      sanitizeDisplayText((agent.liveActivity || agent.description || 'working...').trim()),
+      60,
+    );
+    return { name, activity };
+  });
+
+  const maxNameWidth = Math.max(...rows.map((r) => textWidth(r.name)));
+  const lines = [`${BOLD}● main${RESET}`];
+  for (const row of rows) {
+    const pad = ' '.repeat(Math.max(0, maxNameWidth - textWidth(row.name)));
+    lines.push(`${label('○', colors)} ${dim(`${row.name}${pad}`)}  ${label(row.activity, colors)}`);
+  }
+  return lines.join('\n');
+}
+
 export function activityLine(f, element) {
   const display = f.config?.display;
   switch (element) {
@@ -147,6 +223,10 @@ export function activityLine(f, element) {
       return display?.showAgents === false ? null : agentsLine(f);
     case 'todos':
       return display?.showTodos === false ? null : todosLine(f);
+    case 'modeLine':
+      return modeLine(f);
+    case 'subagentFeed':
+      return subagentFeedLine(f);
     default:
       return null;
   }
