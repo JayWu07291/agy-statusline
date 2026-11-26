@@ -24,6 +24,7 @@ const COLOR_NAMES = ['dim', 'red', 'green', 'yellow', 'magenta', 'cyan', 'bright
 
 const CONTEXT_BAND_STYLES = ['pills', 'bar'];
 const CONTEXT_BAND_THEMES = ['dark', 'light'];
+const QUOTA_FILTERS = ['auto', 'all', 'gemini', '3p'];
 
 export const ELEMENTS = [
   'contextBand',
@@ -108,6 +109,7 @@ export const DEFAULT_CONFIG = {
     showContextBand: true,
     contextBandStyle: 'pills',
     contextBandTheme: 'dark',
+    quotaFilter: 'auto',
     contextBandShowBar: true,
     contextBandShowTokens: true,
     contextBandShowQuota: true,
@@ -316,6 +318,7 @@ export function mergeConfig(raw = {}) {
   display.addedDirsLayout = oneOf(ADDED_DIRS_LAYOUTS, d.addedDirsLayout, def.display.addedDirsLayout);
   display.contextBandStyle = oneOf(CONTEXT_BAND_STYLES, d.contextBandStyle, def.display.contextBandStyle);
   display.contextBandTheme = oneOf(CONTEXT_BAND_THEMES, d.contextBandTheme, def.display.contextBandTheme);
+  display.quotaFilter = oneOf(QUOTA_FILTERS, d.quotaFilter, def.display.quotaFilter);
   display.contextValue = oneOf(CONTEXT_VALUE_MODES, d.contextValue, def.display.contextValue);
   display.usageValue = oneOf(USAGE_VALUE_MODES, d.usageValue, def.display.usageValue);
   display.effortFormat = oneOf(EFFORT_FORMATS, d.effortFormat, def.display.effortFormat);

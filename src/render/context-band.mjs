@@ -217,7 +217,7 @@ function buildPills(f) {
 
   // 1. Quota pills (5h, 7d, etc.)
   if (display?.contextBandShowQuota !== false) {
-    const windows = getQuotaWindows(f.stdin, f.now);
+    const windows = getQuotaWindows(f.stdin, f.now, display?.quotaFilter ?? 'auto');
     for (const w of windows) {
       const isFiveHour = w.label.includes('5h');
       const mode = display?.usageValue ?? 'percent';
@@ -383,7 +383,7 @@ function contextBandBarLine(f) {
   }
 
   if (display.contextBandShowQuota !== false) {
-    const windows = getQuotaWindows(f.stdin, f.now);
+    const windows = getQuotaWindows(f.stdin, f.now, display?.quotaFilter ?? 'auto');
     const mode = display.usageValue ?? 'percent';
     const quotaParts = windows.map((w) => {
       const pct = formatQuotaPercent(w.usedPercent, colors, mode);
@@ -448,7 +448,7 @@ export function contextLine(f) {
 export function usageLine(f) {
   const display = f.config?.display;
   if (display?.showUsage !== true) return null;
-  const windows = getQuotaWindows(f.stdin, f.now);
+  const windows = getQuotaWindows(f.stdin, f.now, display?.quotaFilter ?? 'auto');
   if (windows.length === 0) return null;
 
   const maxUsed = Math.max(...windows.map((w) => w.usedPercent));

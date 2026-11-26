@@ -172,20 +172,36 @@ export function getContextUsage(stdin, autoCompactWindow = null, transcriptConte
   };
 }
 
-function shortenQuotaKey(key) {
+function quotaPoolOf(key) {
   const lower = key.toLowerCase();
-  if (lower.includes('5h') || lower.includes('five_hour')) return lower.startsWith('3p') ? '3p-5h' : '5h';
-  if (lower.includes('weekly') || lower.includes('7d') || lower.includes('seven_day')) return lower.startsWith('3p') ? '3p-7d' : '7d';
-  if (lower.includes('daily') || lower.includes('24h')) return '24h';
-  return key.replace(/^gemini[-_]/i, '');
+  if (lower.startsWith('3p') || lower.includes('third_party')) return '3p';
+  if (lower.startsWith('gemini')) return 'gemini';
+  return 'other';
+}
+
+function isThirdPartyModel(stdin) {
+  const id = `${stdin?.model?.id ?? ''} ${stdin?.model?.display_name ?? ''}`.toLowerCase().trim();
+  if (!id) return false;
+  if (id.includes('gemini')) return false;
+  return /\b(claude|opus|sonnet|haiku|gpt|o1|o3|o4|llama|deepseek|qwen|mistral)\b/.test(id);
+}
+
+function shortenQuotaKey(key, keepPoolPrefix) {
+  const lower = key.toLowerCase();
+  const prefix = keepPoolPrefix && quotaPoolOf(key) === '3p' ? '3p-' : '';
+  if (lower.includes('5h') || lower.includes('five_hour')) return `${prefix}5h`;
+  if (lower.includes('weekly') || lower.includes('7d') || lower.includes('seven_day')) return `${prefix}7d`;
+  if (lower.includes('daily') || lower.includes('24h')) return `${prefix}24h`;
+  return key.replace(/^(?:gemini|3p)[-_]/i, prefix);
 }
 
 /**
  * Normalizes Antigravity `stdin.quota` (remaining_fraction / reset_time / reset_in_seconds)
  * and Claude Code `stdin.rate_limits` (used_percentage / resets_at) into unified quota windows.
+ * `quotaFilter`: 'auto' (active model's pool), 'all', 'gemini', or '3p'.
  */
-export function getQuotaWindows(stdin, now = Date.now()) {
-  const windows = [];
+export function getQuotaWindows(stdin, now = Date.now(), quotaFilter = 'auto') {
+  const rawWindows = [];
 
   if (stdin?.quota && typeof stdin.quota === 'object') {
     for (const [key, bucket] of Object.entries(stdin.quota)) {
@@ -206,15 +222,30 @@ export function getQuotaWindows(stdin, now = Date.now()) {
         resetAt = new Date(now + bucket.reset_in_seconds * 1000);
       }
 
-      windows.push({
+      rawWindows.push({
         key,
-        label: shortenQuotaKey(key),
+        pool: quotaPoolOf(key),
         usedPercent,
         remainingPercent: Math.max(0, 100 - usedPercent),
         resetAt,
       });
     }
   }
+
+  let filtered = rawWindows;
+  if (rawWindows.length > 0 && quotaFilter !== 'all') {
+    const targetPool = quotaFilter === 'auto'
+      ? (isThirdPartyModel(stdin) ? '3p' : 'gemini')
+      : quotaFilter;
+    const matched = rawWindows.filter((w) => w.pool === targetPool || w.pool === 'other');
+    if (matched.length > 0) filtered = matched;
+  }
+
+  const keepPoolPrefix = quotaFilter === 'all';
+  const windows = filtered.map((w) => ({
+    ...w,
+    label: shortenQuotaKey(w.key, keepPoolPrefix),
+  }));
 
   if (windows.length === 0 && stdin?.rate_limits && typeof stdin.rate_limits === 'object') {
     const entries = [
@@ -229,6 +260,7 @@ export function getQuotaWindows(stdin, now = Date.now()) {
         : null;
       windows.push({
         key: label,
+        pool: 'other',
         label,
         usedPercent,
         remainingPercent: Math.max(0, 100 - usedPercent),

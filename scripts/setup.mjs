@@ -75,6 +75,7 @@ function defaultUserConfig() {
       showContextBand: DEFAULT_CONFIG.display.showContextBand,
       contextBandStyle: DEFAULT_CONFIG.display.contextBandStyle,
       contextBandTheme: DEFAULT_CONFIG.display.contextBandTheme,
+      quotaFilter: DEFAULT_CONFIG.display.quotaFilter,
       contextBandShowTokens: DEFAULT_CONFIG.display.contextBandShowTokens,
       contextBandShowQuota: DEFAULT_CONFIG.display.contextBandShowQuota,
       contextBandShowSpeed: DEFAULT_CONFIG.display.contextBandShowSpeed,

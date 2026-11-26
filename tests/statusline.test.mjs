@@ -32,19 +32,26 @@ test('model effort badge deduplicates trailing parenthetical effort', () => {
   assert.equal(formatModelName('Gemini 4 Neon (High)', 'full', '', true), 'Gemini 4 Neon');
 });
 
-test('quota normalization maps Antigravity remaining_fraction to used percent and sorts 5h before 7d', () => {
+test('quota normalization maps Antigravity remaining_fraction, filters by active model pool, and sorts 5h before 7d', () => {
   const now = Date.parse('2026-11-26T12:00:00Z');
-  const windows = getQuotaWindows({
-    quota: {
-      'gemini-weekly': { remaining_fraction: 0.94, reset_in_seconds: 560580 },
-      'gemini-5h': { remaining_fraction: 0.88, reset_in_seconds: 7200 },
-    },
-  }, now);
-  assert.equal(windows.length, 2);
-  assert.equal(windows[0].label, '5h');
-  assert.equal(windows[0].usedPercent, 12);
-  assert.equal(windows[1].label, '7d');
-  assert.equal(windows[1].usedPercent, 6);
+  const quota = {
+    'gemini-weekly': { remaining_fraction: 0.94, reset_in_seconds: 560580 },
+    'gemini-5h': { remaining_fraction: 0.88, reset_in_seconds: 7200 },
+    '3p-weekly': { remaining_fraction: 0.50, reset_in_seconds: 400000 },
+    '3p-5h': { remaining_fraction: 0.75, reset_in_seconds: 3600 },
+  };
+
+  // Auto on Gemini model shows only Gemini 5h & 7d
+  const gemini = getQuotaWindows({ model: { display_name: 'Gemini 4 Neon (High)' }, quota }, now, 'auto');
+  assert.deepEqual(gemini.map((w) => [w.label, w.usedPercent]), [['5h', 12], ['7d', 6]]);
+
+  // Auto on Claude (3P) model shows only 3P 5h & 7d
+  const claude = getQuotaWindows({ model: { display_name: 'Claude Opus 4.6' }, quota }, now, 'auto');
+  assert.deepEqual(claude.map((w) => [w.label, w.usedPercent]), [['5h', 25], ['7d', 50]]);
+
+  // Explicit 'all' keeps all 4 buckets with 3p- prefix
+  const all = getQuotaWindows({ model: { display_name: 'Gemini 4 Neon (High)' }, quota }, now, 'all');
+  assert.deepEqual(all.map((w) => w.label), ['3p-5h', '5h', '3p-7d', '7d']);
 });
 
 test('context usage and cache hit ratio compute accurately', () => {
