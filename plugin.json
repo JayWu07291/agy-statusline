@@ -1,0 +1,18 @@
+{
+  "name": "agy-statusline",
+  "displayName": "AGY Statusline HUD",
+  "version": "0.1.0",
+  "description": "Real-time Claude HUD and context-band style statusline plugin for Antigravity CLI with live tools, skills, MCPs, subagents, todos, context fill, quota, and git status.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "JayWu07291",
+    "url": "https://github.com/JayWu07291"
+  },
+  "homepage": "https://github.com/JayWu07291/agy-statusline",
+  "repository": "https://github.com/JayWu07291/agy-statusline",
+  "suggestedPrompts": [
+    "Set up agy-statusline in my Antigravity CLI settings",
+    "Configure agy-statusline layout, context band, and activity lines",
+    "Preview agy-statusline output with sample session telemetry"
+  ]
+}
