@@ -36,7 +36,7 @@ export function readStdin(stream = process.stdin) {
 
     const parse = () => {
       try {
-        const value = JSON.parse(raw);
+        const value = JSON.parse(raw.replace(/^\uFEFF/, ''));
         return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
       } catch {
         return null;

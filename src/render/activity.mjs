@@ -21,6 +21,14 @@ function shortenPath(target, maxLength = 24) {
   return filename.length >= maxLength ? `${filename.slice(0, maxLength - 3)}...` : `.../${filename}`;
 }
 
+const FILE_PATH_TOOLS = new Set(['read_file', 'write_file', 'edit_file', 'view_file', 'Read', 'Write', 'Edit']);
+
+function formatToolTarget(toolName, target) {
+  if (!target) return '';
+  if (FILE_PATH_TOOLS.has(toolName)) return shortenPath(target);
+  return truncateString(sanitizeDisplayText(target), 28);
+}
+
 /** `◐ read_file: config.mjs | ✓ run_command ×3 | +2 more` */
 function toolsLine(f) {
   const display = f.config?.display;
@@ -35,7 +43,8 @@ function toolsLine(f) {
     .filter((tool) => tool.status === 'running')
     .slice(-2)
     .map((tool) => {
-      const target = tool.target ? label(`: ${shortenPath(tool.target)}`, colors) : '';
+      const formatted = formatToolTarget(tool.name, tool.target);
+      const target = formatted ? label(`: ${formatted}`, colors) : '';
       return `${yellow('◐')} ${cyan(shortenToolName(tool.name, maxLength))}${target}`;
     });
 
