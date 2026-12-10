@@ -166,9 +166,9 @@ test("title renders pure conversation title and falls back to folder name", () =
   assert.equal(
     renderTitle({
       conversation_title: "",
-      workspace: { project_dir: "C:\\Users\\jay07\\kuramai" },
+      workspace: { project_dir: "C:\\Users\\dev\\my-app" },
     }),
-    "kuramai"
+    "my-app"
   );
   assert.equal(renderTitle({}), "Antigravity");
 });

@@ -8,7 +8,7 @@ const sample = {
   cwd: process.cwd(),
   session_id: "demo-session",
   conversation_id: "demo-session",
-  conversation_title: "#426 Statusline 與 Tab 標題整合",
+  conversation_title: "Refactor auth middleware",
   model: {
     id: "Gemini 4 Neon (High)",
     display_name: "Gemini 4 Neon (High)",
