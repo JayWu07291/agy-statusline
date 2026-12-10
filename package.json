@@ -1,9 +1,9 @@
 {
   "name": "agy-statusline",
-  "version": "0.1.0",
-  "description": "Real-time Claude HUD + context-band style statusline plugin for Antigravity CLI",
+  "version": "1.0.0",
+  "description": "Lightweight 16-color ANSI statusline HUD and dynamic tab title plugin for Antigravity CLI",
   "type": "module",
-  "main": "src/index.mjs",
+  "main": "scripts/statusline.mjs",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "setup": "node scripts/setup.mjs install",
@@ -16,6 +16,7 @@
     "agy",
     "statusline",
     "hud",
+    "title",
     "plugin"
   ],
   "author": "JayWu07291",

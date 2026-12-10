@@ -1,41 +1,45 @@
-// Configures Antigravity CLI (~/.gemini/antigravity-cli/settings.json) to use agy-statusline.
+#!/usr/bin/env node
+// Wires agy-statusline (statusLine + terminal tab title) into Antigravity CLI settings.json.
 // Usage:
-//   node scripts/setup.mjs inspect [--config-dir <dir>]
-//   node scripts/setup.mjs install [--config-dir <dir>] [--stack-with-default] [--reset-config]
-//   node scripts/setup.mjs uninstall [--config-dir <dir>]
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DEFAULT_CONFIG } from '../src/config.mjs';
+//   bun scripts/setup.mjs install   [--config-dir <dir>] [--stack-with-default] [--no-title]
+//   bun scripts/setup.mjs inspect   [--config-dir <dir>]
+//   bun scripts/setup.mjs uninstall [--config-dir <dir>]
+// (Also works with `node scripts/setup.mjs ...`)
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const PLUGIN_ROOT = path.resolve(SCRIPT_DIR, '..');
+const PLUGIN_ROOT = path.resolve(SCRIPT_DIR, "..");
 
 function resolveCliConfigDir(flagDir) {
   const raw = flagDir?.trim() || process.env.AGY_CLI_CONFIG_DIR?.trim();
-  if (!raw) return path.join(os.homedir(), '.gemini', 'antigravity-cli');
-  if (raw === '~') return os.homedir();
-  if (raw.startsWith('~/') || raw.startsWith('~\\')) return path.join(os.homedir(), raw.slice(2));
+  if (!raw) return path.join(os.homedir(), ".gemini", "antigravity-cli");
+  if (raw === "~") return os.homedir();
+  if (raw.startsWith("~/") || raw.startsWith("~\\")) {
+    return path.join(os.homedir(), raw.slice(2));
+  }
   return path.resolve(raw);
 }
 
-const quotePosix = (value) => `'${value.replaceAll("'", `'\\''`)}'`;
+const quotePosix = (v) => `'${v.replaceAll("'", `'\\''`)}'`;
 
-function buildCommand(launcherDir, launcherMjs, platform = process.platform) {
-  if (platform === 'win32') {
-    const cmdPath = path.win32.join(launcherDir, 'statusline.cmd');
+function buildCommand(shimDir, shimName, targetScript, platform = process.platform) {
+  if (platform === "win32") {
+    const cmdPath = path.win32.join(shimDir, shimName);
     return /\s/.test(cmdPath) ? `"${cmdPath}"` : cmdPath;
   }
-  return `${quotePosix(process.execPath)} ${quotePosix(launcherMjs)}`;
+  return `${quotePosix(process.execPath)} ${quotePosix(targetScript)}`;
 }
 
 function readSettings(file) {
   if (!fs.existsSync(file)) return {};
-  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-  if (text.trim() === '') return {};
+  const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  if (!text.trim()) return {};
   const parsed = JSON.parse(text);
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error(`${file} does not contain a JSON object`);
   }
   return parsed;
@@ -45,59 +49,20 @@ function writeJsonAtomic(filePath, data) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const target = fs.existsSync(filePath) ? fs.realpathSync(filePath) : filePath;
   const temp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
   fs.renameSync(temp, target);
 }
 
-function redact(command) {
-  const preview = command
-    .replace(/\b(Bearer)\s+["']?[^"'\s]+/gi, '$1 [REDACTED]')
-    .replace(/\b(Authorization\s*:\s*)["']?[^"'\s]+/gi, '$1[REDACTED]')
-    .replace(/\b(token|api[_-]?key|secret|password|pass|auth)(=|:)\s*["']?[^"'\s]+/gi, '$1$2[REDACTED]')
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, 'sk-[REDACTED]')
-    .replace(/\bgh[pousr]_[A-Za-z0-9_]{8,}\b/g, '[GITHUB_TOKEN_REDACTED]')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return preview.length > 160 ? `${preview.slice(0, 157)}...` : preview;
+function backupSettings(settingsPath) {
+  if (!fs.existsSync(settingsPath)) return null;
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "");
+  const backupPath = `${settingsPath}.bak.${stamp}`;
+  fs.copyFileSync(settingsPath, backupPath);
+  return backupPath;
 }
 
-function defaultUserConfig() {
-  return {
-    language: DEFAULT_CONFIG.language,
-    lineLayout: DEFAULT_CONFIG.lineLayout,
-    gitStatus: {
-      enabled: DEFAULT_CONFIG.gitStatus.enabled,
-      showDirty: DEFAULT_CONFIG.gitStatus.showDirty,
-      showAheadBehind: DEFAULT_CONFIG.gitStatus.showAheadBehind,
-      showFileStats: DEFAULT_CONFIG.gitStatus.showFileStats,
-    },
-    display: {
-      showContextBand: DEFAULT_CONFIG.display.showContextBand,
-      contextBandStyle: DEFAULT_CONFIG.display.contextBandStyle,
-      contextBandTheme: DEFAULT_CONFIG.display.contextBandTheme,
-      quotaFilter: DEFAULT_CONFIG.display.quotaFilter,
-      contextBandShowTokens: DEFAULT_CONFIG.display.contextBandShowTokens,
-      contextBandShowQuota: DEFAULT_CONFIG.display.contextBandShowQuota,
-      contextBandShowSpeed: DEFAULT_CONFIG.display.contextBandShowSpeed,
-      contextBandShowCache: DEFAULT_CONFIG.display.contextBandShowCache,
-      contextBandShowCost: DEFAULT_CONFIG.display.contextBandShowCost,
-      contextBandShowMode: DEFAULT_CONFIG.display.contextBandShowMode,
-      showContextBar: DEFAULT_CONFIG.display.showContextBar,
-      showUsage: DEFAULT_CONFIG.display.showUsage,
-      showTools: DEFAULT_CONFIG.display.showTools,
-      showSkills: DEFAULT_CONFIG.display.showSkills,
-      showMcp: DEFAULT_CONFIG.display.showMcp,
-      showAgents: DEFAULT_CONFIG.display.showAgents,
-      showTodos: DEFAULT_CONFIG.display.showTodos,
-      showModeLine: DEFAULT_CONFIG.display.showModeLine,
-      showSubagentFeed: DEFAULT_CONFIG.display.showSubagentFeed,
-      showCost: DEFAULT_CONFIG.display.showCost,
-      showDuration: DEFAULT_CONFIG.display.showDuration,
-      showSessionName: DEFAULT_CONFIG.display.showSessionName,
-      showEffortLevel: DEFAULT_CONFIG.display.showEffortLevel,
-    },
-    elementOrder: [...DEFAULT_CONFIG.elementOrder],
-  };
+function isOwnedCommand(cmd) {
+  return typeof cmd === "string" && cmd.includes("agy-statusline");
 }
 
 export function runSetup(argv = process.argv.slice(2)) {
@@ -108,84 +73,99 @@ export function runSetup(argv = process.argv.slice(2)) {
     return i === -1 ? undefined : rest[i + 1];
   };
 
-  if (!['inspect', 'install', 'uninstall'].includes(action)) {
-    throw new Error('Usage: setup.mjs inspect|install|uninstall [--config-dir <dir>] [--stack-with-default] [--reset-config]');
+  if (!["inspect", "install", "uninstall"].includes(action)) {
+    throw new Error(
+      "Usage: setup.mjs inspect|install|uninstall [--config-dir <dir>] [--stack-with-default] [--no-title]"
+    );
   }
 
-  const cliConfigDir = resolveCliConfigDir(flagValue('--config-dir'));
-  const dataDir = path.join(cliConfigDir, 'plugins', 'agy-statusline');
-  const launcherMjs = path.join(dataDir, 'statusline.mjs');
-  const configPath = path.join(dataDir, 'config.json');
-  const settingsPath = path.join(cliConfigDir, 'settings.json');
-  const settings = readSettings(settingsPath);
-  const command = buildCommand(dataDir, launcherMjs);
+  const cliConfigDir = resolveCliConfigDir(flagValue("--config-dir"));
+  const shimDir = path.join(cliConfigDir, "plugins", "agy-statusline");
+  const settingsPath = path.join(cliConfigDir, "settings.json");
+  const statuslineScript = path.join(SCRIPT_DIR, "statusline.mjs");
+  const titleScript = path.join(SCRIPT_DIR, "title.mjs");
 
-  const existing = typeof settings.statusLine?.command === 'string' ? settings.statusLine.command : '';
-  const existingKind = existing === '' ? 'none' : existing.includes('agy-statusline') ? 'agy-statusline' : 'other';
+  const statuslineCmd = buildCommand(shimDir, "statusline.cmd", statuslineScript);
+  const titleCmd = buildCommand(shimDir, "title.cmd", titleScript);
+  const settings = readSettings(settingsPath);
 
   const report = {
     action,
+    pluginRoot: PLUGIN_ROOT,
+    runtime: process.execPath,
     settingsPath,
-    configPath,
-    command,
-    existing: existingKind,
-    existingPreview: existing ? redact(existing) : '',
+    statusLineCommand: statuslineCmd,
+    titleCommand: hasFlag("--no-title") ? null : titleCmd,
+    existingStatusLine: settings.statusLine?.command || "",
+    existingTitle: settings.title?.command || "",
   };
 
-  if (action === 'inspect') return report;
+  if (action === "inspect") return report;
 
-  if (action === 'uninstall') {
-    if (fs.existsSync(settingsPath)) {
-      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
-      report.backupPath = `${settingsPath}.bak.${stamp}`;
-      fs.copyFileSync(settingsPath, report.backupPath);
+  if (action === "uninstall") {
+    const backup = backupSettings(settingsPath);
+    if (backup) report.backupPath = backup;
+
+    const next = { ...settings };
+    if (isOwnedCommand(next.statusLine?.command)) {
+      delete next.statusLine;
+      report.removedStatusLine = true;
     }
-    const nextSettings = { ...settings };
-    delete nextSettings.statusLine;
-    writeJsonAtomic(settingsPath, nextSettings);
+    if (isOwnedCommand(next.title?.command)) {
+      delete next.title;
+      report.removedTitle = true;
+    }
+
+    writeJsonAtomic(settingsPath, next);
+
+    for (const file of ["statusline.cmd", "title.cmd"]) {
+      const p = path.join(shimDir, file);
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
     return report;
   }
 
   // Install
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.copyFileSync(path.join(SCRIPT_DIR, 'statusline.mjs'), launcherMjs);
-  fs.writeFileSync(path.join(dataDir, 'plugin-root.txt'), `${PLUGIN_ROOT}\n`, 'utf8');
-
-  if (process.platform === 'win32') {
-    const cmdPath = path.join(dataDir, 'statusline.cmd');
-    fs.writeFileSync(cmdPath, `@echo off\r\n"${process.execPath}" "%~dp0statusline.mjs"\r\n`, 'utf8');
-    report.cmdPath = cmdPath;
+  const installTitle = !hasFlag("--no-title");
+  if (process.platform === "win32") {
+    fs.mkdirSync(shimDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(shimDir, "statusline.cmd"),
+      `@echo off\r\n"${process.execPath}" "${statuslineScript}"\r\n`,
+      "utf8"
+    );
+    if (installTitle) {
+      fs.writeFileSync(
+        path.join(shimDir, "title.cmd"),
+        `@echo off\r\n"${process.execPath}" "${titleScript}"\r\n`,
+        "utf8"
+      );
+    }
   }
 
-  if (!fs.existsSync(configPath) || hasFlag('--reset-config')) {
-    writeJsonAtomic(configPath, defaultUserConfig());
-    report.configWritten = true;
-  } else {
-    report.configWritten = false;
-  }
+  const backup = backupSettings(settingsPath);
+  if (backup) report.backupPath = backup;
 
-  if (fs.existsSync(settingsPath)) {
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
-    report.backupPath = `${settingsPath}.bak.${stamp}`;
-    fs.copyFileSync(settingsPath, report.backupPath);
-  }
-
-  if (existingKind === 'other') {
-    report.previousCommandPath = path.join(dataDir, 'previous-statusline.txt');
-    fs.writeFileSync(report.previousCommandPath, existing, 'utf8');
-  }
-
-  const stackWithDefault = hasFlag('--stack-with-default');
-  const statusLine = {
-    ...(existingKind === 'agy-statusline' && settings.statusLine && typeof settings.statusLine === 'object' ? settings.statusLine : {}),
-    type: 'command',
-    command,
-    enabled: true,
-    padding: 0,
-    stack_with_default: stackWithDefault,
+  const next = {
+    ...settings,
+    statusLine: {
+      type: "command",
+      command: statuslineCmd,
+      padding: 0,
+      enabled: true,
+      stack_with_default: hasFlag("--stack-with-default"),
+    },
   };
 
-  writeJsonAtomic(settingsPath, { ...settings, statusLine });
+  if (installTitle) {
+    next.title = {
+      type: "command",
+      command: titleCmd,
+      enabled: true,
+    };
+  }
+
+  writeJsonAtomic(settingsPath, next);
   return report;
 }
 
@@ -193,8 +173,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   try {
     const report = runSetup();
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-  } catch (error) {
-    process.stderr.write(`agy-statusline setup: ${error instanceof Error ? error.message : error}\n`);
+  } catch (err) {
+    process.stderr.write(`agy-statusline setup: ${err instanceof Error ? err.message : err}\n`);
     process.exit(1);
   }
 }
