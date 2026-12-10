@@ -173,7 +173,7 @@ test("title renders pure conversation title and falls back to folder name", () =
   assert.equal(renderTitle({}), "Antigravity");
 });
 
-test("setup install, inspect, and uninstall manage both statusLine and title safely", () => {
+test("setup install, config, inspect, and uninstall manage settings.json and plugin config.json safely", () => {
   const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), "agy-setup-test-"));
   const settingsPath = path.join(tmpCfg, "settings.json");
   fs.writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }, null, 2), "utf8");
@@ -186,6 +186,53 @@ test("setup install, inspect, and uninstall manage both statusLine and title saf
   assert.equal(afterInstall.title.enabled, true);
   assert.match(afterInstall.statusLine.command, /agy-statusline/);
   assert.match(afterInstall.title.command, /agy-statusline/);
+  assert.deepEqual(installed.config, {
+    quotaFilter: "auto",
+    quotaMode: "remaining",
+    disabled: false,
+  });
+
+  // Update plugin config.json via `setup.mjs config` and verify renderStatusline reads it live
+  const updated = runSetup([
+    "config",
+    "--config-dir",
+    tmpCfg,
+    "--quota-mode",
+    "used",
+    "--quota-filter",
+    "gemini",
+  ]);
+  assert.deepEqual(updated.config, {
+    quotaFilter: "gemini",
+    quotaMode: "used",
+    disabled: false,
+  });
+
+  const liveOut = stripAnsi(
+    renderStatusline(
+      {
+        model: { id: "claude-opus-4-6", display_name: "Claude Opus 4.6" },
+        quota: {
+          "3p-5h": { remaining_fraction: 0.9 },
+          "gemini-5h": { remaining_fraction: 0.72 },
+        },
+        terminal_width: 100,
+      },
+      { useCache: false, cliConfigDir: tmpCfg }
+    )
+  );
+  assert.match(liveOut, /5h 28%/); // used % of gemini-5h (100 - 72), 3p filtered out by config.json
+
+  runSetup(["config", "--config-dir", tmpCfg, "--disable"]);
+  assert.equal(
+    renderStatusline({ cwd: "/tmp/app" }, { useCache: false, cliConfigDir: tmpCfg }),
+    ""
+  );
+
+  assert.throws(
+    () => runSetup(["config", "--config-dir", tmpCfg, "--quota-mode", "invalid"]),
+    /Invalid --quota-mode/
+  );
 
   const inspected = runSetup(["inspect", "--config-dir", tmpCfg]);
   assert.equal(inspected.existingStatusLine, afterInstall.statusLine.command);

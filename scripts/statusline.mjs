@@ -8,12 +8,49 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-// ─── Options (override via env vars if desired) ──────────────────────────────
-// AGY_STATUSLINE_QUOTA_MODE=used  -> show used % (like Claude Code)
-// default ("remaining")           -> show remaining % (Antigravity native)
+// ─── Options & Plugin Config (~/.gemini/antigravity-cli/plugins/agy-statusline/config.json)
 const MAX_VISIBLE_TOOLS = 6;
 const MAX_VISIBLE_SKILLS = 5;
 const GIT_CACHE_TTL_MS = 2500;
+
+export const DEFAULT_PLUGIN_CONFIG = Object.freeze({
+  quotaFilter: "auto", // "auto" | "gemini" | "3p" | "all"
+  quotaMode: "remaining", // "remaining" | "used"
+  disabled: false,
+});
+
+function resolveCliConfigDir(overrideDir) {
+  const raw = overrideDir?.trim() || process.env.AGY_CLI_CONFIG_DIR?.trim();
+  if (!raw) return path.join(os.homedir(), ".gemini", "antigravity-cli");
+  if (raw === "~") return os.homedir();
+  if (raw.startsWith("~/") || raw.startsWith("~\\")) {
+    return path.join(os.homedir(), raw.slice(2));
+  }
+  return path.resolve(raw);
+}
+
+export function loadPluginConfig(cliConfigDir) {
+  const cfgPath = path.join(resolveCliConfigDir(cliConfigDir), "plugins", "agy-statusline", "config.json");
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf8").replace(/^\uFEFF/, ""));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ...DEFAULT_PLUGIN_CONFIG };
+    }
+    const quotaFilter = ["auto", "gemini", "3p", "all"].includes(String(parsed.quotaFilter).toLowerCase())
+      ? String(parsed.quotaFilter).toLowerCase()
+      : DEFAULT_PLUGIN_CONFIG.quotaFilter;
+    const quotaMode = ["remaining", "used"].includes(String(parsed.quotaMode).toLowerCase())
+      ? String(parsed.quotaMode).toLowerCase()
+      : DEFAULT_PLUGIN_CONFIG.quotaMode;
+    return {
+      quotaFilter,
+      quotaMode,
+      disabled: parsed.disabled === true,
+    };
+  } catch {
+    return { ...DEFAULT_PLUGIN_CONFIG };
+  }
+}
 
 // ─── Standard 16-Color ANSI Palette (theme-adaptive, no RGB / no fixed bg) ───
 const R = "\x1b[0m";
@@ -527,16 +564,14 @@ function buildQuotaSegments(quota, model, quotaShowUsed, quotaFilter = "auto") {
 
 // ─── Main Renderer ───────────────────────────────────────────────────────────
 export function renderStatusline(payload, options = {}) {
-  if (process.env.AGY_STATUSLINE_DISABLE === "1" && !options.ignoreDisableEnv) {
+  const cfg = options.config ?? loadPluginConfig(options.cliConfigDir);
+
+  if ((cfg.disabled || process.env.AGY_STATUSLINE_DISABLE === "1") && !options.ignoreDisableEnv) {
     return "";
   }
 
-  const quotaShowUsed =
-    options.quotaShowUsed ??
-    (process.env.AGY_STATUSLINE_QUOTA_MODE || "").toLowerCase() === "used";
-  const quotaFilter =
-    options.quotaFilter ??
-    ((process.env.AGY_STATUSLINE_QUOTA_FILTER || "").toLowerCase() || "auto");
+  const quotaShowUsed = options.quotaShowUsed ?? cfg.quotaMode === "used";
+  const quotaFilter = options.quotaFilter ?? cfg.quotaFilter;
 
   const cols = Math.max(60, Number(payload.terminal_width) || 120);
   const useCache = options.useCache !== false;

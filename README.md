@@ -34,42 +34,36 @@ node ~/.gemini/config/plugins/agy-statusline/scripts/setup.mjs install
 
 開啟 `agy` 後確認執行 `/statusline on` 與 `/title on` 即可生效。
 
-常用指令與參數：
+安裝選項：
 - `--stack-with-default`：保留內建狀態列並上下並排顯示
 - `--no-title`：只啟用 Statusline，不改終端機 Tab 標題
 - `uninstall`：還原並移除 `settings.json` 內的設定
 
-## 選用環境變數
+## 設定
 
-| 變數 | 可選值 | 預設 | 用途 |
-| --- | --- | --- | --- |
-| `AGY_STATUSLINE_QUOTA_FILTER` | `auto` / `gemini` / `3p` / `all` | `auto` | 過濾配額顯示（`auto` 依目前模型只顯示對應配額池） |
-| `AGY_STATUSLINE_QUOTA_MODE` | `remaining` / `used` | `remaining` | 配額顯示剩餘百分比或已用百分比 |
-| `AGY_STATUSLINE_DISABLE` | `1` | （未設定） | 暫時關閉 Statusline |
+安裝後會自動建立 `~/.gemini/antigravity-cli/plugins/agy-statusline/config.json`，修改後**立即生效**（免重開終端機，更新 Plugin 時設定也會保留）：
 
-### 怎麼設定環境變數
-
-**Windows（PowerShell）**
-
-```powershell
-# 永久設定（重開終端機後生效）
-[Environment]::SetEnvironmentVariable("AGY_STATUSLINE_QUOTA_MODE", "used", "User")
-
-# 取消永久設定
-[Environment]::SetEnvironmentVariable("AGY_STATUSLINE_QUOTA_MODE", $null, "User")
-
-# 僅本次視窗暫時關閉
-$env:AGY_STATUSLINE_DISABLE = "1"; agy
+```json
+{
+  "quotaFilter": "auto",
+  "quotaMode": "remaining",
+  "disabled": false
+}
 ```
 
-**macOS / Linux（Zsh / Bash）**
+| 欄位 | 可選值 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `quotaFilter` | `auto` / `gemini` / `3p` / `all` | `auto` | `auto` 依目前模型只顯示對應配額池 |
+| `quotaMode` | `remaining` / `used` | `remaining` | 配額顯示剩餘百分比或已用百分比 |
+| `disabled` | `false` / `true` | `false` | 設為 `true` 暫時隱藏 Statusline |
+
+也可以直接用 `setup.mjs config` 修改，不必手動開檔：
 
 ```bash
-# 永久設定：加到 ~/.zshrc 或 ~/.bashrc 後重開終端機
-export AGY_STATUSLINE_QUOTA_MODE=used
-
-# 僅本次暫時關閉
-AGY_STATUSLINE_DISABLE=1 agy
+node ~/.gemini/config/plugins/agy-statusline/scripts/setup.mjs config --quota-mode used
+node ~/.gemini/config/plugins/agy-statusline/scripts/setup.mjs config --quota-filter gemini
+node ~/.gemini/config/plugins/agy-statusline/scripts/setup.mjs config --disable
+node ~/.gemini/config/plugins/agy-statusline/scripts/setup.mjs config --enable
 ```
 
 ## 測試與預覽

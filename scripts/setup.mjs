@@ -1,18 +1,23 @@
 #!/usr/bin/env node
-// Wires agy-statusline (statusLine + terminal tab title) into Antigravity CLI settings.json.
+// Wires agy-statusline (statusLine + terminal tab title) into Antigravity CLI settings.json
+// and manages ~/.gemini/antigravity-cli/plugins/agy-statusline/config.json.
 // Usage:
-//   bun scripts/setup.mjs install   [--config-dir <dir>] [--stack-with-default] [--no-title]
-//   bun scripts/setup.mjs inspect   [--config-dir <dir>]
-//   bun scripts/setup.mjs uninstall [--config-dir <dir>]
-// (Also works with `node scripts/setup.mjs ...`)
+//   node scripts/setup.mjs install   [--config-dir <dir>] [--stack-with-default] [--no-title] [--quota-filter auto|gemini|3p|all] [--quota-mode remaining|used]
+//   node scripts/setup.mjs config    [--config-dir <dir>] [--quota-filter auto|gemini|3p|all] [--quota-mode remaining|used] [--disable|--enable]
+//   node scripts/setup.mjs inspect   [--config-dir <dir>]
+//   node scripts/setup.mjs uninstall [--config-dir <dir>]
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_PLUGIN_CONFIG, loadPluginConfig } from "./statusline.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(SCRIPT_DIR, "..");
+
+const VALID_QUOTA_FILTERS = ["auto", "gemini", "3p", "all"];
+const VALID_QUOTA_MODES = ["remaining", "used"];
 
 function resolveCliConfigDir(flagDir) {
   const raw = flagDir?.trim() || process.env.AGY_CLI_CONFIG_DIR?.trim();
@@ -34,7 +39,7 @@ function buildCommand(shimDir, shimName, targetScript, platform = process.platfo
   return `${quotePosix(process.execPath)} ${quotePosix(targetScript)}`;
 }
 
-function readSettings(file) {
+function readJsonObject(file) {
   if (!fs.existsSync(file)) return {};
   const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
   if (!text.trim()) return {};
@@ -65,6 +70,33 @@ function isOwnedCommand(cmd) {
   return typeof cmd === "string" && cmd.includes("agy-statusline");
 }
 
+function applyConfigFlags(current, hasFlag, flagValue) {
+  const next = { ...DEFAULT_PLUGIN_CONFIG, ...current };
+
+  const qf = flagValue("--quota-filter");
+  if (qf !== undefined) {
+    const val = qf.toLowerCase();
+    if (!VALID_QUOTA_FILTERS.includes(val)) {
+      throw new Error(`Invalid --quota-filter "${qf}". Expected one of: ${VALID_QUOTA_FILTERS.join(", ")}`);
+    }
+    next.quotaFilter = val;
+  }
+
+  const qm = flagValue("--quota-mode");
+  if (qm !== undefined) {
+    const val = qm.toLowerCase();
+    if (!VALID_QUOTA_MODES.includes(val)) {
+      throw new Error(`Invalid --quota-mode "${qm}". Expected one of: ${VALID_QUOTA_MODES.join(", ")}`);
+    }
+    next.quotaMode = val;
+  }
+
+  if (hasFlag("--disable")) next.disabled = true;
+  if (hasFlag("--enable")) next.disabled = false;
+
+  return next;
+}
+
 export function runSetup(argv = process.argv.slice(2)) {
   const [action, ...rest] = argv;
   const hasFlag = (name) => rest.includes(name);
@@ -73,27 +105,41 @@ export function runSetup(argv = process.argv.slice(2)) {
     return i === -1 ? undefined : rest[i + 1];
   };
 
-  if (!["inspect", "install", "uninstall"].includes(action)) {
+  if (!["inspect", "install", "config", "uninstall"].includes(action)) {
     throw new Error(
-      "Usage: setup.mjs inspect|install|uninstall [--config-dir <dir>] [--stack-with-default] [--no-title]"
+      "Usage: setup.mjs inspect|install|config|uninstall [--config-dir <dir>] [--stack-with-default] [--no-title] [--quota-filter auto|gemini|3p|all] [--quota-mode remaining|used] [--disable|--enable]"
     );
   }
 
   const cliConfigDir = resolveCliConfigDir(flagValue("--config-dir"));
-  const shimDir = path.join(cliConfigDir, "plugins", "agy-statusline");
+  const dataDir = path.join(cliConfigDir, "plugins", "agy-statusline");
+  const configPath = path.join(dataDir, "config.json");
   const settingsPath = path.join(cliConfigDir, "settings.json");
   const statuslineScript = path.join(SCRIPT_DIR, "statusline.mjs");
   const titleScript = path.join(SCRIPT_DIR, "title.mjs");
 
-  const statuslineCmd = buildCommand(shimDir, "statusline.cmd", statuslineScript);
-  const titleCmd = buildCommand(shimDir, "title.cmd", titleScript);
-  const settings = readSettings(settingsPath);
+  const statuslineCmd = buildCommand(dataDir, "statusline.cmd", statuslineScript);
+  const titleCmd = buildCommand(dataDir, "title.cmd", titleScript);
+  const settings = readJsonObject(settingsPath);
+  const currentConfig = loadPluginConfig(cliConfigDir);
+
+  if (action === "config") {
+    const updated = applyConfigFlags(currentConfig, hasFlag, flagValue);
+    writeJsonAtomic(configPath, updated);
+    return {
+      action,
+      configPath,
+      config: updated,
+    };
+  }
 
   const report = {
     action,
     pluginRoot: PLUGIN_ROOT,
     runtime: process.execPath,
     settingsPath,
+    configPath,
+    config: currentConfig,
     statusLineCommand: statuslineCmd,
     titleCommand: hasFlag("--no-title") ? null : titleCmd,
     existingStatusLine: settings.statusLine?.command || "",
@@ -119,7 +165,7 @@ export function runSetup(argv = process.argv.slice(2)) {
     writeJsonAtomic(settingsPath, next);
 
     for (const file of ["statusline.cmd", "title.cmd"]) {
-      const p = path.join(shimDir, file);
+      const p = path.join(dataDir, file);
       if (fs.existsSync(p)) fs.unlinkSync(p);
     }
     return report;
@@ -127,20 +173,32 @@ export function runSetup(argv = process.argv.slice(2)) {
 
   // Install
   const installTitle = !hasFlag("--no-title");
+  fs.mkdirSync(dataDir, { recursive: true });
+
   if (process.platform === "win32") {
-    fs.mkdirSync(shimDir, { recursive: true });
     fs.writeFileSync(
-      path.join(shimDir, "statusline.cmd"),
+      path.join(dataDir, "statusline.cmd"),
       `@echo off\r\n"${process.execPath}" "${statuslineScript}"\r\n`,
       "utf8"
     );
     if (installTitle) {
       fs.writeFileSync(
-        path.join(shimDir, "title.cmd"),
+        path.join(dataDir, "title.cmd"),
         `@echo off\r\n"${process.execPath}" "${titleScript}"\r\n`,
         "utf8"
       );
     }
+  }
+
+  const hasConfigOverrides =
+    flagValue("--quota-filter") !== undefined ||
+    flagValue("--quota-mode") !== undefined ||
+    hasFlag("--disable") ||
+    hasFlag("--enable");
+  if (!fs.existsSync(configPath) || hasConfigOverrides) {
+    const nextConfig = applyConfigFlags(currentConfig, hasFlag, flagValue);
+    writeJsonAtomic(configPath, nextConfig);
+    report.config = nextConfig;
   }
 
   const backup = backupSettings(settingsPath);
